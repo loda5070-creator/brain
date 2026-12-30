@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>عقل محمد</title>
+<style>
+  :root{
+    --bg:#f6f6f4; --card:#ffffff; --ink:#16181d; --muted:#6b7280;
+    --line:#e4e4e0; --accent:#0f766e; --chip:#eef2f1; --mark:#ffe28a;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0f1115; --card:#171a21; --ink:#f2f3f5; --muted:#9aa3b2;
+           --line:#262b34; --accent:#2dd4bf; --chip:#1e2530; --mark:#5b4a00; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI","Tahoma",-apple-system,"Helvetica Neue",Arial,sans-serif;
+    font-size:16px; line-height:1.75; -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:0 14px 60px}
+  header{
+    position:sticky; top:0; z-index:10; background:var(--bg);
+    padding:14px 0 8px; border-bottom:1px solid var(--line);
+  }
+  h1{font-size:20px;margin:0 0 2px;font-weight:700}
+  .sub{color:var(--muted);font-size:12.5px;margin:0 0 10px}
+  .search{
+    width:100%; padding:11px 13px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card); color:var(--ink); font-size:16px; font-family:inherit;
+  }
+  .search:focus{outline:2px solid var(--accent); outline-offset:1px}
+  nav{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{
+    flex:0 0 auto; border:1px solid var(--line); background:var(--card); color:var(--ink);
+    padding:8px 14px; border-radius:999px; font-size:14px; font-family:inherit; cursor:pointer;
+  }
+  nav button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  main{padding-top:16px}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:14px 16px; margin:0 0 12px;
+  }
+  .card h3{margin:0 0 6px;font-size:16.5px;font-weight:700;line-height:1.5}
+  .card p{margin:0 0 8px;font-size:15px}
+  .card p:last-child{margin-bottom:0}
+  .card a{color:var(--accent);text-decoration:none;word-break:break-all}
+  .card a:active{opacity:.6}
+  .status{
+    display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:999px;
+    background:var(--chip);color:var(--muted);margin-bottom:8px;font-weight:600;
+  }
+  .tags{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:11.5px;color:var(--muted);background:var(--chip);border-radius:999px;padding:2px 9px}
+  mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+  .empty{color:var(--muted);text-align:center;padding:40px 10px;font-size:15px}
+  .count{color:var(--muted);font-size:12.5px;padding:0 2px 10px}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:26px 0 0;line-height:1.9}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>عقل محمد</h1>
+    <p class="sub" id="stamp">بيتحمّل…</p>
+    <input class="search" id="q" type="search" placeholder="دوّر على أي حاجة… مشروع، قرار، فكرة" autocomplete="off" aria-label="بحث">
+    <nav id="tabs" role="tablist" aria-label="الأقسام"></nav>
+  </header>
+  <main id="main">
+    <p class="empty">لحظة…</p>
+  </main>
+  <footer>
+    صفحة شخصية. أي تحديث بيوصل هنا أول بأول.<br>
+    آخر تحديث: <span id="stamp2">—</span>
+  </footer>
+</div>
+<script>
+(function(){
+  var DATA = null;
+  var state = { q: "", sec: null };
+
+  function norm(s){
+    return (s||"").toString().toLowerCase()
+      .replace(/[\u064B-\u0652\u0670\u0640]/g,"")
+      .replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")
+      .replace(/[ؤئ]/g,"ء").replace(/\s+/g," ").trim();
+  }
+  function esc(s){
+    return (s||"").replace(/[&<>"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]);});
+  }
+  function linkify(t){
+    return esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+  }
+  function hi(text, q){
+    var safe = linkify(text);
+    if(!q) return safe;
+    try{
+      var re = new RegExp("("+q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","gi");
+      return safe.replace(re,"<mark>$1</mark>");
+    }catch(e){ return safe; }
+  }
+  function matches(item, nq){
+    if(!nq) return true;
+    var hay = norm([item.title,item.status,item.body,(item.tags||[]).join(" ")].join(" "));
+    return nq.split(" ").every(function(w){ return hay.indexOf(w) !== -1; });
+  }
+  function renderTabs(){
+    var tabs = document.getElementById("tabs");
+    tabs.innerHTML = "";
+    DATA.sections.forEach(function(sec){
+      var b = document.createElement("button");
+      b.type="button"; b.role="tab";
+      b.textContent = sec.emoji + " " + sec.title;
+      b.setAttribute("aria-selected", state.sec === sec.id ? "true":"false");
+      b.onclick = function(){ state.sec = sec.id; location.hash = sec.id; renderTabs(); render(); window.scrollTo({top:0,behavior:"smooth"}); };
+      tabs.appendChild(b);
+    });
+  }
+  function render(){
+    var main = document.getElementById("main");
+    var nq = norm(state.q);
+    var sec = DATA.sections.filter(function(s){ return s.id === state.sec; })[0] || DATA.sections[0];
+    var items = sec.items.filter(function(it){ return matches(it, nq); });
+    var html = "";
+    if(nq){
+      var total = 0;
+      DATA.sections.forEach(function(s){ s.items.forEach(function(it){ if(matches(it,nq)) total++; }); });
+      html += '<div class="count">' + total + ' نتيجة في كل الأقسام · القسم الحالي: ' + esc(sec.title) + '</div>';
+    }
+    if(!items.length){
+      html += '<p class="empty">مفيش حاجة بالاسم ده في ' + esc(sec.title) + '.</p>';
+    }
+    items.forEach(function(it){
+      html += '<article class="card">';
+      if(it.status) html += '<div class="status">' + hi(it.status, nq) + '</div>';
+      html += "<h3>" + hi(it.title, nq) + "</h3>";
+      (it.body||"").split(/\n+/).forEach(function(p){
+        if(p.trim()) html += "<p>" + hi(p.trim(), nq) + "</p>";
+      });
+      if(it.tags && it.tags.length){
+        html += '<div class="tags">' + it.tags.map(function(t){ return '<span class="tag">' + esc(t) + '</span>'; }).join("") + "</div>";
+      }
+      html += "</article>";
+    });
+    main.innerHTML = html;
+  }
+  function boot(){
+    fetch("brain.json", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(d){
+      DATA = d;
+      var sec = (location.hash||"").replace("#","");
+      state.sec = (DATA.sections.filter(function(s){return s.id===sec;})[0] ? sec : DATA.sections[0].id);
+      document.getElementById("stamp").textContent = "آخر تحديث: " + (DATA.updated || "");
+      document.getElementById("stamp2").textContent = (DATA.updated || "");
+      renderTabs(); render();
+    }).catch(function(){
+      document.getElementById("main").innerHTML = '<p class="empty">المحتوى مش بيحمّل. جرّب تحديث الصفحة.</p>';
+    });
+  }
+  document.getElementById("q").addEventListener("input", function(e){
+    state.q = e.target.value; render();
+  });
+  boot();
+})();
+</script>
+</body>
+</html>
